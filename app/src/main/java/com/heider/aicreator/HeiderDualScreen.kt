@@ -1,46 +1,40 @@
 package com.heider.aicreator
 
-import androidx.compose.foundation.BorderStroke
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -48,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,543 +52,435 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import java.io.File
 
-private val BgDark = Color(0xFF0A1224)
-private val CardDark = Color(0xFF13203B)
-private val AccentBlue = Color(0xFF1E88E5)
-private val LightBlue = Color(0xFF64B5F6)
-private val MutedText = Color(0xFFB0C4DE)
-private val OkGreen = Color(0xFF4CAF50)
-private val ErrRed = Color(0xFFEF5350)
+private val BgDark = Color(0xFF0B1120)
+private val CardDark = Color(0xFF162036)
+private val AccentBlue = Color(0xFF3B82F6)
+private val StatusGreen = Color(0xFF22C55E)
+private val StatusAmber = Color(0xFFF59E0B)
+private val TextMuted = Color(0xFF94A3B8)
 
 @Composable
-fun HeiderDualScreen(viewModel: MainViewModel) {
+fun HeiderDualScreen(viewModel: MainViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
-    var prompt by remember { mutableStateOf("") }
-    var ratio by remember { mutableStateOf("9:16") }
-    var audioModo by remember { mutableStateOf("ambiente") }
-    var estiloNatural by remember { mutableStateOf(true) }
-
-    var verAjustes by remember { mutableStateOf(false) }
-    var verHistorial by remember { mutableStateOf(false) }
-    var imagenZoomUrl by remember { mutableStateOf<String?>(null) }
-
-    // Lista de todos los formatos disponibles
-    val formatosDisponibles = listOf(
-        "9:16" to "9:16 Reels",
-        "3:4" to "3:4 Retrato",
-        "4:5" to "4:5 Social",
-        "1:1" to "1:1 Cuadrado",
-        "16:9" to "16:9 Cine",
-        "2:3" to "2:3 Poster"
-    )
+    val pickImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.generateFromGalleryImage(uri)
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgDark)
-            .systemBarsPadding()
             .imePadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Cabecera
+        // Encabezado
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "HEIDER AI CREATOR",
-                    style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (state.conectado) OkGreen else ErrRed)
+                            .background(if (state.isReady) StatusGreen else StatusAmber)
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (state.conectado) {
-                            "Ilimitado · Sin planes · ${state.engineMode.uppercase()}"
-                        } else {
-                            "Sin conexión · Toca Ajustes"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LightBlue
+                        text = state.statusText,
+                        color = TextMuted,
+                        fontSize = 12.sp
                     )
                 }
             }
-            IconButton(onClick = { viewModel.probarConexionYCargar() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = LightBlue)
-            }
-            IconButton(onClick = { verHistorial = true }) {
-                Icon(Icons.Default.History, contentDescription = "Historial", tint = LightBlue)
-            }
-            IconButton(onClick = { verAjustes = true }) {
-                Icon(Icons.Default.Settings, contentDescription = "Servidor", tint = LightBlue)
-            }
-        }
-
-        state.mensajeEstado?.let { msg ->
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                color = CardDark,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.5f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = msg,
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.weight(1f)
+            Row {
+                IconButton(onClick = { viewModel.checkConnection() }) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Probar conexión",
+                        tint = Color.White
                     )
-                    IconButton(onClick = { viewModel.limpiarMensaje() }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = MutedText, modifier = Modifier.size(16.dp))
-                    }
+                }
+                IconButton(onClick = { viewModel.openSettings() }) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Ajustes",
+                        tint = Color.White
+                    )
                 }
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        // Avisos
+        state.errorMessage?.let { msg ->
+            Spacer(modifier = Modifier.height(8.dp))
+            StatusBanner(
+                text = msg,
+                bgColor = Color(0xFF451A1A),
+                onClose = { viewModel.clearMessages() }
+            )
+        }
+        state.infoMessage?.let { msg ->
+            Spacer(modifier = Modifier.height(8.dp))
+            StatusBanner(
+                text = msg,
+                bgColor = Color(0xFF14352A),
+                onClose = { viewModel.clearMessages() }
+            )
+        }
 
-        // Área principal Dual
-        val job = state.jobActual
-        if (job != null) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                colors = CardDefaults.cardColors(containerColor = CardDark),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+        // Zona central
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            when {
+                state.isLoading -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = AccentBlue)
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "\"${job.prompt}\"",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = state.progressMessage ?: "Procesando...",
                             color = Color.White,
-                            fontStyle = FontStyle.Italic,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            color = if (job.completado) OkGreen.copy(alpha = 0.2f) else AccentBlue.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = if (job.completado) "Dual listo (${job.ratio})" else "${job.progreso}%",
-                                color = if (job.completado) OkGreen else LightBlue,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    if (!job.completado && !job.conError) {
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { (job.progreso / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = AccentBlue,
-                            trackColor = BgDark
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                }
+                state.generatedVideoFile != null -> {
+                    val videoFile = state.generatedVideoFile!!
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        // Columna Imagen Base
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "IMAGEN BASE",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LightBlue,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(BgDark)
-                                    .clickable(enabled = job.imagenUrl != null) {
-                                        job.imagenUrl?.let { imagenZoomUrl = viewModel.urlCompleta(it) }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val imgRel = job.imagenUrl
-                                if (imgRel != null) {
-                                    AsyncImage(
-                                        model = viewModel.urlCompleta(imgRel),
-                                        contentDescription = "Imagen base",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.descargarArchivo(imgRel, "heider_${job.jobId}.png", "image/png")
-                                        },
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(4.dp)
-                                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                                            .size(32.dp)
-                                    ) {
-                                        Icon(Icons.Default.Download, contentDescription = "Bajar imagen", tint = Color.White, modifier = Modifier.size(18.dp))
-                                    }
-                                } else if (job.conError) {
-                                    Text("Error", color = ErrRed, style = MaterialTheme.typography.labelMedium)
-                                } else {
-                                    CircularProgressIndicator(color = LightBlue, modifier = Modifier.size(28.dp))
-                                }
-                            }
+                        val ratio = state.selectedFormat.width.toFloat() /
+                            state.selectedFormat.height.toFloat()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .aspectRatio(ratio.coerceIn(0.55f, 1.8f))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.Black)
+                        ) {
+                            LocalVideoPreview(videoFile = videoFile)
                         }
-
-                        // Columna Video 15s
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "VIDEO 15 SEGUNDOS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LightBlue,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(BgDark),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val vidRel = job.videoUrl
-                                if (vidRel != null) {
-                                    VideoPlayerView(
-                                        videoUrl = viewModel.urlCompleta(vidRel),
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                    Text(
-                                        text = "0:15",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                                    )
-                                } else if (job.conError) {
-                                    Text(
-                                        text = job.errorMsg ?: "Error generando video",
-                                        color = ErrRed,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(8.dp)
-                                    )
-                                } else {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(8.dp)
-                                    ) {
-                                        CircularProgressIndicator(color = LightBlue, modifier = Modifier.size(28.dp))
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(
-                                            text = job.estadoTexto,
-                                            color = MutedText,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (job.completado) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
-                                onClick = { viewModel.descargarAmbos(job) },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue)
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Descargar ambos")
-                            }
                             OutlinedButton(
-                                onClick = { viewModel.compartir(context, job) },
-                                modifier = Modifier.weight(1f),
-                                border = BorderStroke(1.dp, LightBlue)
+                                onClick = { viewModel.saveImage() },
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, tint = LightBlue, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Compartir", color = LightBlue)
+                                Text("Guardar foto", color = Color.White, maxLines = 1)
+                            }
+                            Button(
+                                onClick = { viewModel.saveVideo() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Guardar 15s", maxLines = 1)
                             }
                         }
                     }
                 }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Un solo prompt crea la imagen natural y el video de 15 s al mismo tiempo.\nTodos los formatos incluidos · Sin créditos ni planes.",
-                    color = MutedText,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(24.dp)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Opciones rápidas de todos los formatos
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(formatosDisponibles) { (valRatio, etiqueta) ->
-                FilterChip(
-                    selected = ratio == valRatio,
-                    onClick = { ratio = valRatio },
-                    label = { Text(etiqueta) }
-                )
-            }
-            item { Spacer(Modifier.width(6.dp)) }
-            items(
-                listOf(
-                    "ambiente" to "Ambiente",
-                    "sin_audio" to "Sin audio",
-                    "voz" to "Voz"
-                )
-            ) { (valor, etiqueta) ->
-                FilterChip(
-                    selected = audioModo == valor,
-                    onClick = { audioModo = valor },
-                    label = { Text(etiqueta) }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = estiloNatural,
-                    onClick = { estiloNatural = !estiloNatural },
-                    label = { Text(if (estiloNatural) "Natural real" else "Libre") }
-                )
+                else -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            text = "Un solo prompt crea la imagen natural y el video de 15 s al mismo tiempo.",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Funciona con datos móviles y Wi-Fi (Cloudflare en Ajustes) o con cualquier foto de tu galería.",
+                            color = TextMuted,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(onClick = { pickImageLauncher.launch("image/*") }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Elegir foto de galería", color = Color.White)
+                        }
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(6.dp))
+        // Selector de los 6 formatos
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AspectFormat.values().forEach { format ->
+                val selected = format == state.selectedFormat
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) AccentBlue else CardDark,
+                    modifier = Modifier
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) AccentBlue else Color(0xFF334155),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable { viewModel.selectFormat(format) }
+                ) {
+                    Text(
+                        text = format.label,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
 
-        // Barra única de prompt
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Barra inferior de prompt
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Surface(
+                shape = CircleShape,
+                color = CardDark,
+                modifier = Modifier.size(44.dp)
+            ) {
+                IconButton(onClick = { pickImageLauncher.launch("image/*") }) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Foto de galería",
+                        tint = Color.White
+                    )
+                }
+            }
             OutlinedTextField(
-                value = prompt,
-                onValueChange = { prompt = it },
-                placeholder = { Text("Describe tu escena (foto + 15s)...") },
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                shape = RoundedCornerShape(22.dp),
+                value = state.prompt,
+                onValueChange = { viewModel.updatePrompt(it) },
+                placeholder = { Text("Describe tu escena...") },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AccentBlue,
-                    unfocusedBorderColor = CardDark,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedContainerColor = CardDark,
-                    unfocusedContainerColor = CardDark,
-                    focusedPlaceholderColor = MutedText,
-                    unfocusedPlaceholderColor = MutedText,
-                    cursorColor = LightBlue
-                )
+                    focusedBorderColor = AccentBlue,
+                    unfocusedBorderColor = Color(0xFF334155),
+                    focusedPlaceholderColor = TextMuted,
+                    unfocusedPlaceholderColor = TextMuted,
+                    cursorColor = AccentBlue
+                ),
+                modifier = Modifier.weight(1f),
+                maxLines = 3
             )
-            Spacer(Modifier.width(8.dp))
             Button(
-                onClick = {
-                    viewModel.generarDual(prompt, ratio, audioModo, estiloNatural)
-                },
-                enabled = !state.enviando && prompt.isNotBlank(),
+                onClick = { viewModel.generateFromPrompt() },
+                enabled = !state.isLoading,
                 shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentBlue),
-                modifier = Modifier.height(52.dp)
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text(if (state.enviando) "..." else "Crear 15s")
+                Text("Crear 15s", maxLines = 1)
             }
         }
     }
 
-    // Diálogo de ajustes del servidor
-    if (verAjustes) {
-        var urlEdit by remember { mutableStateOf(state.serverUrl) }
-        var keyEdit by remember { mutableStateOf(state.apiKey) }
-        AlertDialog(
-            onDismissRequest = { verAjustes = false },
-            containerColor = CardDark,
-            title = { Text("Servidor propio (sin planes)", color = Color.White) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = urlEdit,
-                        onValueChange = { urlEdit = it },
-                        label = { Text("URL o IP del backend") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        )
-                    )
-                    OutlinedTextField(
-                        value = keyEdit,
-                        onValueChange = { keyEdit = it },
-                        label = { Text("Clave privada opcional (X-Heider-Key)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        )
-                    )
-                    Text(
-                        text = "Ejemplo LAN: http://192.168.1.50:8000",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MutedText
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.guardarConfiguracion(urlEdit, keyEdit)
-                    verAjustes = false
-                }) {
-                    Text("Guardar y probar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { verAjustes = false }) { Text("Cancelar", color = MutedText) }
+    if (state.showSettings) {
+        HybridSettingsDialog(
+            initialAccountId = state.cfAccountId,
+            initialToken = state.cfApiToken,
+            initialModel = state.cfModel,
+            initialServerUrl = state.serverUrl,
+            initialApiKey = state.apiKey,
+            onDismiss = { viewModel.closeSettings() },
+            onSave = { acc, tok, mod, url, key ->
+                viewModel.saveAndTestSettings(acc, tok, mod, url, key)
             }
         )
     }
+}
 
-    // Diálogo de historial ilimitado
-    if (verHistorial) {
-        AlertDialog(
-            onDismissRequest = { verHistorial = false },
-            containerColor = CardDark,
-            title = { Text("Historial (${state.historial.size})", color = Color.White) },
-            text = {
-                if (state.historial.isEmpty()) {
-                    Text("Aún no hay creaciones guardadas.", color = MutedText)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(320.dp)
-                    ) {
-                        items(state.historial, key = { it.jobId }) { item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.seleccionarJob(item)
-                                        verHistorial = false
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.prompt,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = "${item.ratio} · ${item.estadoTexto}",
-                                        color = MutedText,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                                IconButton(onClick = { viewModel.borrarJob(item.jobId) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = ErrRed)
-                                }
-                            }
-                            HorizontalDivider(color = BgDark)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { verHistorial = false }) { Text("Cerrar", color = LightBlue) }
-            }
-        )
-    }
-
-    // Vista ampliada de imagen base
-    imagenZoomUrl?.let { url ->
-        Dialog(
-            onDismissRequest = { imagenZoomUrl = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+@Composable
+private fun StatusBanner(
+    text: String,
+    bgColor: Color,
+    onClose: () -> Unit
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-                    .clickable { imagenZoomUrl = null }
-            ) {
-                AsyncImage(
-                    model = url,
-                    contentDescription = "Vista previa",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+            Text(
+                text = text,
+                color = Color.White,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Cerrar",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
                 )
-                IconButton(
-                    onClick = { imagenZoomUrl = null },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(16.dp)
-                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
-                }
             }
         }
     }
+}
+
+@Composable
+private fun LocalVideoPreview(videoFile: File) {
+    val context = LocalContext.current
+    val exoPlayer = remember(videoFile.absolutePath) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(Uri.fromFile(videoFile)))
+            repeatMode = Player.REPEAT_MODE_ONE
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                player = exoPlayer
+                useController = true
+            }
+        },
+        update = { it.player = exoPlayer },
+        modifier = Modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun HybridSettingsDialog(
+    initialAccountId: String,
+    initialToken: String,
+    initialModel: String,
+    initialServerUrl: String,
+    initialApiKey: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, String) -> Unit
+) {
+    var cfAccountId by remember { mutableStateOf(initialAccountId) }
+    var cfApiToken by remember { mutableStateOf(initialToken) }
+    var cfModel by remember { mutableStateOf(initialModel) }
+    var serverUrl by remember { mutableStateOf(initialServerUrl) }
+    var apiKey by remember { mutableStateOf(initialApiKey) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ajustes · Modo híbrido") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Se guardan solo en tu teléfono. Nunca pegues claves en GitHub.",
+                    fontSize = 12.sp,
+                    color = TextMuted
+                )
+                OutlinedTextField(
+                    value = cfAccountId,
+                    onValueChange = { cfAccountId = it },
+                    label = { Text("Cloudflare Account ID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = cfApiToken,
+                    onValueChange = { cfApiToken = it },
+                    label = { Text("Cloudflare API Token") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = cfModel,
+                    onValueChange = { cfModel = it },
+                    label = { Text("Modelo Workers AI") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it },
+                    label = { Text("Backend opcional (https://...)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("Clave privada opcional (X-Heider-Key)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(cfAccountId, cfApiToken, cfModel, serverUrl, apiKey) }) {
+                Text("Guardar y probar")
+            }
+        }
+    )
 }
