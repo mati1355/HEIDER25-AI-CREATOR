@@ -1,50 +1,27 @@
 package com.heider.aicreator
 
-import com.google.gson.annotations.SerializedName
+enum class AspectFormat(
+    val ratio: String,
+    val label: String,
+    val width: Int,
+    val height: Int
+) {
+    REELS_9_16("9:16", "9:16 Reels", 720, 1280),
+    PORTRAIT_3_4("3:4", "3:4 Retrato", 768, 1024),
+    SOCIAL_4_5("4:5", "4:5 Social", 768, 960),
+    SQUARE_1_1("1:1", "1:1 Cuadrado", 1024, 1024),
+    WIDE_16_9("16:9", "16:9 Horizontal", 1280, 720),
+    PHOTO_2_3("2:3", "2:3 Foto", 768, 1152)
+}
 
 data class HealthResponse(
     val ok: Boolean = false,
-    val modo: String = "",
-    @SerializedName("engine_mode") val engineMode: String = "demo",
-    @SerializedName("ffmpeg_ok") val ffmpegOk: Boolean = false
+    val mode: String = "local"
 )
 
-data class DualGenerationRequest(
-    val prompt: String,
-    val ratio: String = "9:16",
-    @SerializedName("audio_modo") val audioModo: String = "ambiente",
-    @SerializedName("estilo_natural") val estiloNatural: Boolean = true
-)
-
-data class DualStartResponse(
-    @SerializedName("job_id") val jobId: String,
-    val estado: String,
-    val mensaje: String = ""
-)
-
-data class JobDualState(
-    @SerializedName("job_id") val jobId: String,
-    val prompt: String,
-    val ratio: String = "9:16",
-    @SerializedName("audio_modo") val audioModo: String = "ambiente",
-    @SerializedName("estilo_natural") val estiloNatural: Boolean = true,
-    val estado: String = "en_cola",
-    @SerializedName("estado_texto") val estadoTexto: String = "En cola...",
-    val progreso: Int = 0,
-    @SerializedName("imagen_url") val imagenUrl: String? = null,
-    @SerializedName("video_url") val videoUrl: String? = null,
-    @SerializedName("error_msg") val errorMsg: String? = null,
-    @SerializedName("engine_mode") val engineMode: String = "demo",
-    @SerializedName("created_at") val createdAt: String = ""
-) {
-    val completado: Boolean get() = estado == "completado"
-    val conError: Boolean get() = estado == "error"
-}
-
-data class JobsListResponse(
-    val jobs: List<JobDualState> = emptyList()
-)
-
-data class DeleteJobResponse(
-    val ok: Boolean = false
+data class JobResponse(
+    val jobId: String = "",
+    val status: String = "",
+    val imageUrl: String? = null,
+    val videoUrl: String? = null
 )
