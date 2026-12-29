@@ -86,7 +86,6 @@ class ApiClient {
                 )
             }
             try {
-                // Valida simultáneamente Account ID y permiso Workers AI Read
                 val modelsReq = Request.Builder()
                     .url("https://api.cloudflare.com/client/v4/accounts/$accountId/ai/models/search?per_page=1")
                     .header("Authorization", "Bearer $token")
@@ -98,7 +97,6 @@ class ApiClient {
                     return@withContext Result.success("Cloudflare verificado")
                 }
 
-                // Fallback si el token solo permite verify
                 val verifyReq = Request.Builder()
                     .url("https://api.cloudflare.com/client/v4/user/tokens/verify")
                     .header("Authorization", "Bearer $token")
@@ -178,7 +176,8 @@ class ApiClient {
             Rewrite the user's short idea (often in Spanish) into ONE concise, vivid English prompt (60-110 words).
             Always apply these mandatory rules:
             ${settings.styleRules}
-            Frame framing rule: match aspect ratio ${aspect.apiRatio}, keep main subject cleanly centered and fully visible with breathing room.$audioLine
+            Frame framing rule: match aspect ratio ${aspect.apiRatio}, keep main subject cleanly centered and fully visible with breathing room.
+            $audioLine
             Output ONLY the final English prompt text. Do not add quotes, titles, markdown, or explanations.
         """.trimIndent()
 
@@ -273,7 +272,7 @@ class ApiClient {
         val text = bytes.toString(Charsets.UTF_8)
         val root = try {
             JSONObject(text)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             throw ApiException("Respuesta inesperada de Cloudflare al generar imagen.")
         }
         if (!root.optBoolean("success", true)) {
@@ -416,7 +415,7 @@ class ApiClient {
         }
 
         val pollUrl = "https://generativelanguage.googleapis.com/v1beta/$opName"
-        val maxAttempts = 40 // ~4 minutos max
+        val maxAttempts = 40
         var finishedJson: JSONObject? = null
 
         for (attempt in 1..maxAttempts) {
@@ -593,7 +592,7 @@ class ApiClient {
             aspect.outWidth > aspect.outHeight -> "horizontal ${aspect.apiRatio} wide framing, balanced composition"
             else -> "square 1:1 balanced centered framing"
         }
-        return "$clean.$orientationHint."
+        return "$clean. $orientationHint."
     }
 
     private fun buildLocalEnhancedPrompt(
@@ -605,4 +604,45 @@ class ApiClient {
     ): String {
         val audioClause = when {
             targetMode != CreatorMode.VIDEO -> ""
-            audioPreference ==
+            audioPreference == AudioPreference.AMBIENT_ONLY ->
+                " Audio: natural environmental ambient sound only, no background music, no robotic voice."
+            audioPreference == AudioPreference.NO_AUDIO ->
+                " Silent clip with no audio."
+            else ->
+                " Audio: clear calm natural voice with subtle real ambience."
+        }
+        return "$idea. Framing: ${aspect.apiRatio}, eye-level realistic perspective, centered coherent subject. " +
+            "$styleRules$audioClause"
+    }
+
+    private fun parseCloudflareError(code: Int, rawBody: String): String {
+        val apiMsg = try {
+            val errors = JSONObject(rawBody).optJSONArray("errors")
+            errors?.optJSONObject(0)?.optString("message").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        return when (code) {
+            401, 403 -> "Token de Cloudflare inválido o sin permiso Workers AI (HTTP $code)."
+            404 -> "Revisa el Account ID o el nombre del modelo en Ajustes (HTTP 404)."
+            429 -> "Límite temporal alcanzado en Cloudflare. Espera unos segundos (HTTP 429)."
+            else -> apiMsg.ifBlank { "Error de Cloudflare (HTTP $code)." }
+        }
+    }
+
+    private fun parseGoogleError(code: Int, rawBody: String): String {
+        val apiMsg = try {
+            JSONObject(rawBody).optJSONObject("error")?.optString("message").orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        return when (code) {
+            400 -> apiMsg.ifBlank { "Solicitud rechazada por Google AI Studio. Revisa el ID del modelo." }
+            401, 403 -> "API Key de Google inválida, sin permisos o sin facturación activa (HTTP $code)."
+            404 -> "ID de modelo no encontrado en Google AI Studio (HTTP 404). Actualízalo en Ajustes."
+            429 -> "Cuota o límite alcanzado en Google AI Studio (HTTP 429)."
+            else -> apiMsg.ifBlank { "Error de Google AI Studio (HTTP $code)." }
+        }
+    }
+}
+// FIN_APICLIENT
